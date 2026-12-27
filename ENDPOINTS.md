@@ -2,7 +2,7 @@
 
 Base URL: `http://localhost:5048/api`
 
-All endpoints except `POST /auth/register`, `POST /auth/login`, and `GET /ping` (unauthenticated ping) require a valid JWT in the `Authorization: Bearer <token>` header.
+All endpoints except `POST /auth/register`, `POST /auth/login`, `GET /ping` (unauthenticated ping), and `GET /drive/callback` require a valid JWT in the `Authorization: Bearer <token>` header.
 
 ---
 
@@ -754,4 +754,130 @@ Downloads all months that have any data for the authenticated user as a single `
 - Body: binary `.xlsx` file (contains only headers if the user has no data)
 
 **Errors:** none beyond auth.
+
+---
+
+## Drive
+
+Google Drive backup of the combined spreadsheet. The Google refresh token never appears in a response body.
+
+### Authorize URL
+
+```
+GET /drive/authorize-url
+```
+
+Returns Google’s OAuth authorize URL for the authenticated user. Scope is `drive.file`, with `access_type=offline` and `prompt=consent`.
+
+**Response `200 OK`**
+
+```json
+{ "url": "https://accounts.google.com/o/oauth2/v2/auth?..." }
+```
+
+**Errors:** `401` missing or invalid token
+
+---
+
+### Callback
+
+```
+GET /drive/callback?code=...&state=...
+```
+
+Unauthenticated. Google redirects here after consent. Validates `state`, exchanges `code` for a refresh token, upserts the Drive-backup row, and redirects to Settings with `drive=connected`.
+
+**Response `302 Found`** — `Location: {SettingsUrl}?drive=connected`
+
+**Errors:** `400` missing `code`/`state` or invalid `state`
+
+---
+
+### Status
+
+```
+GET /drive/status
+```
+
+**Response `200 OK`**
+
+```json
+{ "connected": true, "folderName": "Budget", "canSync": true, "hasData": true }
+```
+
+- `connected` — a Drive-backup row exists for this user
+- `folderName` — last picked folder, or `null`
+- `hasData` — `totalExpenses` or `totalIncome` is above zero
+- `canSync` — there is data, a folder is picked, and (no `file_id` yet or the current fingerprint differs from the stored one)
+
+**Errors:** `401` missing or invalid token
+
+---
+
+### Access token
+
+```
+GET /drive/access-token
+```
+
+Returns a short-lived Google access token for the folder Picker only.
+
+**Response `200 OK`**
+
+```json
+{ "accessToken": "<google-access-token>" }
+```
+
+**Errors:** `401` missing or invalid JWT, or the Google grant is no longer valid · `404` Drive is not connected
+
+---
+
+### Folder
+
+```
+POST /drive/folder
+```
+
+Stores the picked folder and clears `file_id`, `fingerprint`, and `last_synced_at` so the next Sync creates a new file in that folder. The old spreadsheet stays in the old folder.
+
+**Request**
+
+```json
+{ "folderId": "1abc...", "folderName": "Budget" }
+```
+
+**Response `204 No Content`**
+
+**Errors:** `400` missing fields · `401` missing or invalid token · `404` Drive is not connected
+
+---
+
+### Disconnect
+
+```
+DELETE /drive
+```
+
+Revokes the Google grant, deletes the Drive-backup row, and leaves the spreadsheet in Drive.
+
+**Response `204 No Content`**
+
+**Errors:** `401` missing or invalid token · `404` Drive is not connected
+
+---
+
+### Sync
+
+```
+POST /drive/sync
+```
+
+Builds the combined spreadsheet and creates or updates `budget-all-time.xlsx` in the picked folder. Stores the new `file_id` and fingerprint. If Drive says the stored file is gone, creates a replacement and stores the new ID.
+
+Refuses when `canSync` is false.
+
+**Response `204 No Content`**
+
+**Errors:** `400` nothing to sync · `401` missing or invalid JWT, or the Google grant is no longer valid · `404` Drive is not connected
+
 

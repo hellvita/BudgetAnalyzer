@@ -12,6 +12,7 @@ public class UserService
     private readonly IRepository<DailyExpense> _expenses;
     private readonly IRepository<DailyIncome> _incomes;
     private readonly IRepository<DailyLimit> _limits;
+    private readonly IRepository<DriveBackup> _driveBackups;
     private readonly IUnitOfWork _uow;
     private readonly ITokenRevocationService _tokenRevocation;
 
@@ -21,6 +22,7 @@ public class UserService
         IRepository<DailyExpense> expenses,
         IRepository<DailyIncome> incomes,
         IRepository<DailyLimit> limits,
+        IRepository<DriveBackup> driveBackups,
         IUnitOfWork uow,
         ITokenRevocationService tokenRevocation)
     {
@@ -29,6 +31,7 @@ public class UserService
         _expenses = expenses;
         _incomes = incomes;
         _limits = limits;
+        _driveBackups = driveBackups;
         _uow = uow;
         _tokenRevocation = tokenRevocation;
     }
@@ -50,6 +53,10 @@ public class UserService
 
         var categories = await _categories.Query().Where(c => c.UserId == userId).ToListAsync(ct);
         _categories.RemoveRange(categories);
+
+        // Cascade is the schema rule; remove here so a missing cascade cannot leave the grant
+        var driveBackups = await _driveBackups.Query().Where(b => b.UserId == userId).ToListAsync(ct);
+        _driveBackups.RemoveRange(driveBackups);
 
         _users.Remove(user);
         _tokenRevocation.Stage(tokenJti, tokenExpiresAt);

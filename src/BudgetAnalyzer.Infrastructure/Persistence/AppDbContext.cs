@@ -19,6 +19,7 @@ public class AppDbContext : DbContext
     public DbSet<DailyIncome> DailyIncomes => Set<DailyIncome>();
     public DbSet<DailyLimit> DailyLimits => Set<DailyLimit>();
     public DbSet<RevokedToken> RevokedTokens => Set<RevokedToken>();
+    public DbSet<DriveBackup> DriveBackups => Set<DriveBackup>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -54,6 +55,10 @@ public class AppDbContext : DbContext
                     case DailyLimit l:
                         l.CreatedAt = now;
                         break;
+                    case DriveBackup b:
+                        b.CreatedAt = now;
+                        b.UpdatedAt = now;
+                        break;
                 }
             }
             else if (entry.State == EntityState.Modified)
@@ -71,6 +76,9 @@ public class AppDbContext : DbContext
                         break;
                     case DailyIncome i:
                         i.UpdatedAt = now;
+                        break;
+                    case DriveBackup b:
+                        b.UpdatedAt = now;
                         break;
                 }
             }
