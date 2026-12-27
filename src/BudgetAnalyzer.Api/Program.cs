@@ -8,6 +8,7 @@ using BudgetAnalyzer.Application.Abstractions;
 using BudgetAnalyzer.Application.Auth;
 using BudgetAnalyzer.Application.Budget;
 using BudgetAnalyzer.Application.Categories;
+using BudgetAnalyzer.Application.Drive;
 using BudgetAnalyzer.Application.Expenses;
 using BudgetAnalyzer.Application.Export;
 using BudgetAnalyzer.Application.Import;
@@ -17,6 +18,7 @@ using BudgetAnalyzer.Application.Summaries;
 using BudgetAnalyzer.Application.Users;
 using BudgetAnalyzer.Infrastructure.Auth;
 using BudgetAnalyzer.Infrastructure.BackgroundServices;
+using BudgetAnalyzer.Infrastructure.Drive;
 using BudgetAnalyzer.Infrastructure.Export;
 using BudgetAnalyzer.Infrastructure.Import;
 using BudgetAnalyzer.Infrastructure.Persistence;
@@ -67,6 +69,18 @@ builder.Services.AddHostedService<TempFileCleanupService>();
 // Export
 builder.Services.AddScoped<IExportRenderer, ClosedXmlExportService>();
 builder.Services.AddScoped<IExportService, ExportService>();
+builder.Services.AddScoped<ISpreadsheetFingerprint, SpreadsheetFingerprint>();
+
+builder.Services.Configure<GoogleDriveOptions>(
+    builder.Configuration.GetSection(GoogleDriveOptions.SectionName));
+builder.Services.AddHttpClient<IGoogleAuthClient, GoogleAuthClient>(
+    GoogleAuthClient.HttpClientName,
+    client =>
+    {
+        client.BaseAddress = new Uri("https://oauth2.googleapis.com/");
+    });
+builder.Services.AddScoped<IDriveFileClient, GoogleDriveFileClient>();
+builder.Services.AddScoped<DriveBackupService>();
 
 builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(opt =>
 {

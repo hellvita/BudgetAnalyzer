@@ -5,12 +5,20 @@ namespace BudgetAnalyzer.Api.Auth;
 
 public class CurrentUser : ICurrentUser
 {
-    public Guid UserId { get; }
+    private readonly IHttpContextAccessor _accessor;
+    private Guid? _userId;
 
     public CurrentUser(IHttpContextAccessor accessor)
     {
-        var value = accessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier)
+        _accessor = accessor;
+    }
+
+    public Guid UserId => _userId ??= ReadUserId();
+
+    private Guid ReadUserId()
+    {
+        var value = _accessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier)
             ?? throw new UnauthorizedAccessException("No authenticated user in context.");
-        UserId = Guid.Parse(value);
+        return Guid.Parse(value);
     }
 }
